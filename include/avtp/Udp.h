@@ -48,6 +48,18 @@ extern "C" {
 
 #define AVTP_UDP_HEADER_LEN (1 * AVTP_QUADLET_SIZE)
 
+/**
+ * UDP destination port for AVTPDUs with continuous encapsulation, such as AAF, CVF, CRF,
+ * TSCF and latency-bounded NTSCF. The source port is never 17220 or 17221.
+ */
+#define AVTP_UDP_PORT_CONTINUOUS 17220
+
+/**
+ * UDP destination port for AVTPDUs with discrete encapsulation, such as best-effort NTSCF.
+ * The source port is never 17220 or 17221.
+ */
+#define AVTP_UDP_PORT_DISCRETE 17221
+
 #define GET_UDP_FIELD(field)                                                                       \
     (Avtp_GetField(Avtp_UdpFieldDesc, AVTP_UDP_FIELD_MAX, (const uint8_t *)pdu, field))
 #define SET_UDP_FIELD(field, value)                                                                \
