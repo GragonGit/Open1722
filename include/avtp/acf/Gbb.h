@@ -59,6 +59,17 @@ extern "C" {
 #define AVTP_GBB_HEADER_LEN (4 * AVTP_QUADLET_SIZE)
 
 /**
+ * Maximum length of ACF_GBB message payload in bytes. The 9-bit acf_msg_length field
+ * limits the whole message to 511 quadlets.
+ */
+#define AVTP_GBB_MAX_PAYLOAD_LEN (511 * AVTP_QUADLET_SIZE - AVTP_GBB_HEADER_LEN)
+
+/**
+ * Length of ACF_GBB message in bytes for a payload of len bytes, padding included.
+ */
+#define AVTP_GBB_MSG_LEN(len) (AVTP_GBB_HEADER_LEN + ((len) + 3) / 4 * 4)
+
+/**
  * ACF_GBB message structure suitable for in-place de-/serialization of fields
  * in the ACF_GBB message header.
  */
@@ -457,7 +468,7 @@ OPEN1722_INLINE void Avtp_Gbb_SetPayload(Avtp_Gbb_t *pdu, uint8_t *payload, uint
  * to avoid leaking information
  *
  * @param pdu Pointer to the first bit of a 1722 ACF GBB PDU.
- * @param payload_length Length of the frame payload.
+ * @param payload_length Length of the frame payload, at most AVTP_GBB_MAX_PAYLOAD_LEN.
  */
 OPEN1722_INLINE void Avtp_Gbb_SetPayloadLength(Avtp_Gbb_t *pdu, uint16_t payload_length)
 {
@@ -512,7 +523,7 @@ OPEN1722_INLINE void Avtp_Gbb_Init(Avtp_Gbb_t *pdu)
  * @param op Operation flag
  * @param transaction_num Transaction number
  * @param payload Pointer to the payload byte array
- * @param payload_length Length of the payload.
+ * @param payload_length Length of the payload, at most AVTP_GBB_MAX_PAYLOAD_LEN.
  */
 OPEN1722_INLINE void Avtp_Gbb_CreateAcfMessage(Avtp_Gbb_t *pdu, uint16_t byte_bus_id, bool op,
                                                uint8_t transaction_num, uint8_t *payload,

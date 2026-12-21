@@ -427,6 +427,38 @@ static void Test_Gbb_SetPayloadLength_NoPadding(void **state)
     assert_memory_equal(msg, expected_msg, msg_len);
 }
 
+static void Test_Gbb_SetPayloadLength_MaxPayload(void **state)
+{
+    uint8_t msg[AVTP_GBB_MSG_LEN(AVTP_GBB_MAX_PAYLOAD_LEN)] = {0};
+    Avtp_Gbb_t *gbb = (Avtp_Gbb_t *)msg;
+    Avtp_Gbb_Init(gbb);
+    Avtp_Gbb_SetPayloadLength(gbb, AVTP_GBB_MAX_PAYLOAD_LEN);
+
+    assert_int_equal(Avtp_AcfCommon_GetAcfMsgLength((Avtp_AcfCommon_t *)gbb), 511);
+    assert_int_equal(Avtp_Gbb_GetPayloadLength(gbb), AVTP_GBB_MAX_PAYLOAD_LEN);
+    assert_true(Avtp_Gbb_IsValid(gbb, sizeof(msg)));
+}
+
+static void Test_Gbb_MsgLen(void **state)
+{
+    uint8_t msg[AVTP_GBB_MSG_LEN(AVTP_GBB_MAX_PAYLOAD_LEN)] = {0};
+    Avtp_Gbb_t *gbb = (Avtp_Gbb_t *)msg;
+
+    assert_int_equal(AVTP_GBB_MAX_PAYLOAD_LEN, 2028);
+    assert_int_equal(AVTP_GBB_MSG_LEN(0), 16);
+    assert_int_equal(AVTP_GBB_MSG_LEN(1), 20);
+    assert_int_equal(AVTP_GBB_MSG_LEN(4), 20);
+    assert_int_equal(AVTP_GBB_MSG_LEN(AVTP_GBB_MAX_PAYLOAD_LEN), 2044);
+
+    // Every payload length gives the same message length as Avtp_Gbb_SetPayloadLength().
+    Avtp_Gbb_Init(gbb);
+    for (uint16_t len = 0; len <= AVTP_GBB_MAX_PAYLOAD_LEN; len++) {
+        Avtp_Gbb_SetPayloadLength(gbb, len);
+        uint16_t msg_len = Avtp_AcfCommon_GetAcfMsgLengthInBytes((Avtp_AcfCommon_t *)gbb);
+        assert_int_equal(msg_len, AVTP_GBB_MSG_LEN(len));
+    }
+}
+
 static void Test_Gbb_Payload(void **state)
 {
     const size_t msg_len = AVTP_GBB_HEADER_LEN + 8;
@@ -566,6 +598,8 @@ int main(void)
                                        cmocka_unit_test(Test_Gbb_SetSegmentNum),
                                        cmocka_unit_test(Test_Gbb_SetPayloadLength),
                                        cmocka_unit_test(Test_Gbb_SetPayloadLength_NoPadding),
+                                       cmocka_unit_test(Test_Gbb_SetPayloadLength_MaxPayload),
+                                       cmocka_unit_test(Test_Gbb_MsgLen),
                                        cmocka_unit_test(Test_Gbb_Payload),
                                        cmocka_unit_test(Test_Gbb_CreateAcfMessage),
                                        cmocka_unit_test(Test_Gbb_CreateAcfMessage_LargePayload),
