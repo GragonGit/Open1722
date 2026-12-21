@@ -79,6 +79,7 @@ static uint64_t talker_stream_id;
 static bool can_fd = false;
 
 int eth_socket = 0;
+int send_socket = 0;
 struct sockaddr *dest_addr;
 struct sockaddr_ll sk_ll_addr;
 struct sockaddr_in sk_udp_addr;
@@ -238,7 +239,7 @@ void can_to_avtp_runnable(void *p1, void *p2, void *p3)
         dest_addr = (struct sockaddr *)&sk_ll_addr;
     }
 
-    if (!eth_socket) {
+    if (!send_socket) {
         printf("Ethernet socket failed. Stopping CAN-to-AVTP thread\n");
         return;
     }
@@ -266,10 +267,10 @@ void can_to_avtp_runnable(void *p1, void *p2, void *p3)
 
         // Send the packed frame out over Ethernet
         if (use_udp) {
-            res = sendto(eth_socket, pdu, pdu_length, 0, (struct sockaddr *)dest_addr,
+            res = sendto(send_socket, pdu, pdu_length, 0, (struct sockaddr *)dest_addr,
                          sizeof(struct sockaddr_in));
         } else {
-            res = sendto(eth_socket, pdu, pdu_length, 0, (struct sockaddr *)dest_addr,
+            res = sendto(send_socket, pdu, pdu_length, 0, (struct sockaddr *)dest_addr,
                          sizeof(struct sockaddr_ll));
         }
         if (res < 0) {
@@ -417,10 +418,15 @@ int main(void)
     // Setup the socket for sending to the destination
     if (use_udp) {
         eth_socket = create_listener_socket_udp(udp_listen_port);
+        send_socket = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+        if (send_socket < 0) {
+            perror("Failed to open socket");
+        }
     } else {
         eth_socket = create_listener_socket(macaddr, ETH_P_TSN);
+        send_socket = eth_socket;
     }
-    if (eth_socket < 0)
+    if (eth_socket < 0 || send_socket < 0)
         return -1;
 
     k_tid_t t_id;

@@ -68,7 +68,7 @@ static uint64_t talker_stream_id = TALKER_STREAM_ID;
 static uint64_t listener_stream_id = LISTENER_STREAM_ID;
 static char ip_addr_str[100];
 
-int eth_socket, can_socket;
+int eth_socket, send_socket, can_socket;
 struct sockaddr *dest_addr;
 
 static char doc[] =
@@ -225,10 +225,10 @@ void *can_to_avtp_runnable(void *args)
 
         // Send the packed frame out
         if (use_udp) {
-            res = sendto(eth_socket, pdu, pdu_length, 0, (struct sockaddr *)dest_addr,
+            res = sendto(send_socket, pdu, pdu_length, 0, (struct sockaddr *)dest_addr,
                          sizeof(struct sockaddr_in));
         } else {
-            res = sendto(eth_socket, pdu, pdu_length, 0, (struct sockaddr *)dest_addr,
+            res = sendto(send_socket, pdu, pdu_length, 0, (struct sockaddr *)dest_addr,
                          sizeof(struct sockaddr_ll));
         }
         if (res < 0) {
@@ -333,6 +333,10 @@ int main(int argc, char *argv[])
         if (eth_socket < 0)
             return 1;
 
+        send_socket = create_talker_socket_udp(priority);
+        if (send_socket < 0)
+            return 1;
+
         // Prepare socket for sending to the destination
         res = setup_udp_socket_address((struct in_addr *)ip_addr, udp_send_port, &sk_udp_addr);
         dest_addr = (struct sockaddr *)&sk_udp_addr;
@@ -340,6 +344,7 @@ int main(int argc, char *argv[])
         eth_socket = create_listener_socket(ifname, macaddr, ETH_P_TSN);
         if (eth_socket < 0)
             return 1;
+        send_socket = eth_socket;
 
         // Prepare socket for sending
         res = setup_socket_address(eth_socket, ifname, macaddr, ETH_P_TSN, &sk_ll_addr);
