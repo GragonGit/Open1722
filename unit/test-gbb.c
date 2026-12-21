@@ -528,6 +528,143 @@ static void Test_Gbb_IsValid(void **state)
     assert_int_equal(Avtp_Gbb_IsValid(gbb, AVTP_GBB_HEADER_LEN + 1), 0);
 }
 
+/*
+ * The following tests build complete messages with the setters on a buffer filled with 0xFF,
+ * compare them byte by byte with the expected message, then read the expected message back with
+ * the getters.
+ */
+
+static void Test_Gbb_WriteRequest(void **state)
+{
+    // acf_msg_length 5, pad 1, byte_bus_id 2, transaction_num 0x10, op 1, payload AA BB CC
+    const uint8_t expected[] = {0x1A, 0x05, 0x40, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                                0x00, 0x00, 0x00, 0x10, 0x80, 0x00, 0xAA, 0xBB, 0xCC, 0x00};
+    uint8_t payload[] = {0xAA, 0xBB, 0xCC};
+    uint8_t msg[sizeof(expected)];
+    const Avtp_Gbb_t *gbb = (const Avtp_Gbb_t *)expected;
+
+    memset(msg, 0xFF, sizeof(msg));
+    Avtp_Gbb_CreateAcfMessage((Avtp_Gbb_t *)msg, 2, true, 0x10, payload, sizeof(payload));
+    assert_memory_equal(msg, expected, sizeof(expected));
+
+    assert_true(Avtp_Gbb_IsValid(gbb, sizeof(expected)));
+    assert_int_equal(Avtp_Gbb_GetPad(gbb), 1);
+    assert_false(Avtp_Gbb_IsMtv(gbb));
+    assert_int_equal(Avtp_Gbb_GetByteBusId(gbb), 2);
+    assert_int_equal(Avtp_Gbb_GetMessageTimestamp(gbb), 0);
+    assert_int_equal(Avtp_Gbb_GetEvt(gbb), 0);
+    assert_false(Avtp_Gbb_IsHs(gbb));
+    assert_false(Avtp_Gbb_IsCs(gbb));
+    assert_int_equal(Avtp_Gbb_GetTransactionNum(gbb), 0x10);
+    assert_true(Avtp_Gbb_IsOp(gbb));
+    assert_false(Avtp_Gbb_IsRsp(gbb));
+    assert_false(Avtp_Gbb_IsErr(gbb));
+    assert_false(Avtp_Gbb_IsMs(gbb));
+    assert_int_equal(Avtp_Gbb_GetSegmentNum(gbb), 0);
+    assert_int_equal(Avtp_Gbb_GetPayloadLength(gbb), sizeof(payload));
+    assert_memory_equal(Avtp_Gbb_GetPayload(gbb), payload, sizeof(payload));
+}
+
+static void Test_Gbb_ReadRequest(void **state)
+{
+    // acf_msg_length 5, pad 3, byte_bus_id 1, transaction_num 0x11, op 0, read_size 1, payload D0
+    const uint8_t expected[] = {0x1A, 0x05, 0xC0, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                                0x00, 0x00, 0x00, 0x11, 0x00, 0x01, 0xD0, 0x00, 0x00, 0x00};
+    uint8_t payload[] = {0xD0};
+    uint8_t msg[sizeof(expected)];
+    const Avtp_Gbb_t *gbb = (const Avtp_Gbb_t *)expected;
+
+    memset(msg, 0xFF, sizeof(msg));
+    Avtp_Gbb_CreateAcfMessage((Avtp_Gbb_t *)msg, 1, false, 0x11, payload, sizeof(payload));
+    Avtp_Gbb_SetReadSize((Avtp_Gbb_t *)msg, 1);
+    assert_memory_equal(msg, expected, sizeof(expected));
+
+    assert_true(Avtp_Gbb_IsValid(gbb, sizeof(expected)));
+    assert_int_equal(Avtp_Gbb_GetPad(gbb), 3);
+    assert_false(Avtp_Gbb_IsMtv(gbb));
+    assert_int_equal(Avtp_Gbb_GetByteBusId(gbb), 1);
+    assert_int_equal(Avtp_Gbb_GetMessageTimestamp(gbb), 0);
+    assert_int_equal(Avtp_Gbb_GetEvt(gbb), 0);
+    assert_false(Avtp_Gbb_IsHs(gbb));
+    assert_false(Avtp_Gbb_IsCs(gbb));
+    assert_int_equal(Avtp_Gbb_GetTransactionNum(gbb), 0x11);
+    assert_false(Avtp_Gbb_IsOp(gbb));
+    assert_false(Avtp_Gbb_IsRsp(gbb));
+    assert_false(Avtp_Gbb_IsErr(gbb));
+    assert_false(Avtp_Gbb_IsMs(gbb));
+    assert_int_equal(Avtp_Gbb_GetReadSize(gbb), 1);
+    assert_int_equal(Avtp_Gbb_GetPayloadLength(gbb), sizeof(payload));
+    assert_memory_equal(Avtp_Gbb_GetPayload(gbb), payload, sizeof(payload));
+}
+
+static void Test_Gbb_ReadResponse(void **state)
+{
+    // acf_msg_length 5, pad 3, byte_bus_id 1, transaction_num 0x11, op 0, rsp 1, payload 61
+    const uint8_t expected[] = {0x1A, 0x05, 0xC0, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                                0x00, 0x00, 0x00, 0x11, 0x40, 0x00, 0x61, 0x00, 0x00, 0x00};
+    uint8_t payload[] = {0x61};
+    uint8_t msg[sizeof(expected)];
+    const Avtp_Gbb_t *gbb = (const Avtp_Gbb_t *)expected;
+
+    memset(msg, 0xFF, sizeof(msg));
+    Avtp_Gbb_CreateAcfMessage((Avtp_Gbb_t *)msg, 1, false, 0x11, payload, sizeof(payload));
+    Avtp_Gbb_SetRsp((Avtp_Gbb_t *)msg, true);
+    Avtp_Gbb_SetSegmentNum((Avtp_Gbb_t *)msg, 0);
+    assert_memory_equal(msg, expected, sizeof(expected));
+
+    assert_true(Avtp_Gbb_IsValid(gbb, sizeof(expected)));
+    assert_int_equal(Avtp_Gbb_GetPad(gbb), 3);
+    assert_false(Avtp_Gbb_IsMtv(gbb));
+    assert_int_equal(Avtp_Gbb_GetByteBusId(gbb), 1);
+    assert_int_equal(Avtp_Gbb_GetMessageTimestamp(gbb), 0);
+    assert_int_equal(Avtp_Gbb_GetEvt(gbb), 0);
+    assert_false(Avtp_Gbb_IsHs(gbb));
+    assert_false(Avtp_Gbb_IsCs(gbb));
+    assert_int_equal(Avtp_Gbb_GetTransactionNum(gbb), 0x11);
+    assert_false(Avtp_Gbb_IsOp(gbb));
+    assert_true(Avtp_Gbb_IsRsp(gbb));
+    assert_false(Avtp_Gbb_IsErr(gbb));
+    assert_false(Avtp_Gbb_IsMs(gbb));
+    assert_int_equal(Avtp_Gbb_GetSegmentNum(gbb), 0);
+    assert_int_equal(Avtp_Gbb_GetPayloadLength(gbb), sizeof(payload));
+    assert_memory_equal(Avtp_Gbb_GetPayload(gbb), payload, sizeof(payload));
+}
+
+static void Test_Gbb_ErrorResponse(void **state)
+{
+    // acf_msg_length 4, pad 0, byte_bus_id 2, transaction_num 0x10, op 1, rsp 1, err 1, no payload
+    const uint8_t expected[] = {0x1A, 0x04, 0x00, 0x02, 0x00, 0x00, 0x00, 0x00,
+                                0x00, 0x00, 0x00, 0x00, 0x00, 0x10, 0xE0, 0x00};
+    uint8_t msg[sizeof(expected)];
+    const Avtp_Gbb_t *gbb = (const Avtp_Gbb_t *)expected;
+
+    memset(msg, 0xFF, sizeof(msg));
+    Avtp_Gbb_Init((Avtp_Gbb_t *)msg);
+    Avtp_Gbb_SetByteBusId((Avtp_Gbb_t *)msg, 2);
+    Avtp_Gbb_SetTransactionNum((Avtp_Gbb_t *)msg, 0x10);
+    Avtp_Gbb_SetOp((Avtp_Gbb_t *)msg, true);
+    Avtp_Gbb_SetRsp((Avtp_Gbb_t *)msg, true);
+    Avtp_Gbb_SetErr((Avtp_Gbb_t *)msg, true);
+    Avtp_Gbb_SetPayloadLength((Avtp_Gbb_t *)msg, 0);
+    assert_memory_equal(msg, expected, sizeof(expected));
+
+    assert_true(Avtp_Gbb_IsValid(gbb, sizeof(expected)));
+    assert_int_equal(Avtp_Gbb_GetPad(gbb), 0);
+    assert_false(Avtp_Gbb_IsMtv(gbb));
+    assert_int_equal(Avtp_Gbb_GetByteBusId(gbb), 2);
+    assert_int_equal(Avtp_Gbb_GetMessageTimestamp(gbb), 0);
+    assert_int_equal(Avtp_Gbb_GetEvt(gbb), 0);
+    assert_false(Avtp_Gbb_IsHs(gbb));
+    assert_false(Avtp_Gbb_IsCs(gbb));
+    assert_int_equal(Avtp_Gbb_GetTransactionNum(gbb), 0x10);
+    assert_true(Avtp_Gbb_IsOp(gbb));
+    assert_true(Avtp_Gbb_IsRsp(gbb));
+    assert_true(Avtp_Gbb_IsErr(gbb));
+    assert_false(Avtp_Gbb_IsMs(gbb));
+    assert_int_equal(Avtp_Gbb_GetSegmentNum(gbb), 0);
+    assert_int_equal(Avtp_Gbb_GetPayloadLength(gbb), 0);
+}
+
 int main(void)
 {
     const struct CMUnitTest tests[] = {cmocka_unit_test(Test_Gbb_Init),
@@ -570,7 +707,11 @@ int main(void)
                                        cmocka_unit_test(Test_Gbb_CreateAcfMessage),
                                        cmocka_unit_test(Test_Gbb_CreateAcfMessage_LargePayload),
                                        cmocka_unit_test(Test_Gbb_CreateFromGarbage),
-                                       cmocka_unit_test(Test_Gbb_IsValid)};
+                                       cmocka_unit_test(Test_Gbb_IsValid),
+                                       cmocka_unit_test(Test_Gbb_WriteRequest),
+                                       cmocka_unit_test(Test_Gbb_ReadRequest),
+                                       cmocka_unit_test(Test_Gbb_ReadResponse),
+                                       cmocka_unit_test(Test_Gbb_ErrorResponse)};
 
     return cmocka_run_group_tests(tests, NULL, NULL);
 }
