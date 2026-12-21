@@ -170,6 +170,24 @@ OPEN1722_INLINE void Avtp_SetField(const Avtp_FieldDescriptor_t *fieldDescriptor
     }
 }
 
+/**
+ * Builds a stream_id from a MAC address and a unique ID.
+ *
+ * @param macAddress The 6 octets of a MAC address, first octet first. This is typically
+ * the MAC address of the Talker.
+ * @param uniqueId Distinguishes streams that use the same MAC address.
+ * @returns The stream_id, with the MAC address in the upper 48 bits and uniqueId in the
+ * lower 16 bits.
+ */
+OPEN1722_INLINE uint64_t Avtp_StreamId_Create(const uint8_t macAddress[6], uint16_t uniqueId)
+{
+    uint64_t streamId = 0;
+    for (int i = 0; i < 6; i++) {
+        streamId = (streamId << 8) | (uint64_t)macAddress[i];
+    }
+    return (streamId << 16) | (uint64_t)uniqueId;
+}
+
 #ifdef __cplusplus
 }
 #endif
